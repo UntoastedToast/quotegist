@@ -262,13 +262,24 @@ def matching(pattern):
     return convert
 
 
+def write_highlights(path, pages, results):
+    lines, left_out = highlights(pages, results)
+    with open(path, "w", encoding="utf-8", errors="backslashreplace") as f:
+        f.writelines(json.dumps(line, ensure_ascii=False) + "\n" for line in lines)
+    for part in left_out:
+        print(f"not highlighted, same words earlier on the page: {part}", file=sys.stderr)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("text_json", help="output of fetch_text.py")
     parser.add_argument("quotes_json", help='[{"quote": str, "page": str}]')
     parser.add_argument("--attachment", type=matching(r"[A-Z0-9]{8}"), help="omit: no links")
     parser.add_argument("--library", default="users/0", type=matching(r"users/0|groups/[0-9]+"))
+    parser.add_argument("--highlights", help="write JSON Lines for zotero-cli annotations batch")
     args = parser.parse_args(argv)
+    if args.highlights and not args.attachment:
+        parser.error("--highlights needs --attachment")
     try:
         pages, quotes = load(args.text_json, args.quotes_json)
     except (OSError, KeyError, TypeError, ValueError) as e:
@@ -278,7 +289,11 @@ def main(argv=None):
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     json.dump(results, sys.stdout, ensure_ascii=False)
     print()
-    return 0 if all(r["claimed_ok"] for r in results) else 1
+    ok = all(r["claimed_ok"] for r in results)
+    # Only a run that passes plans highlights, and a failed one empties an older plan.
+    if args.highlights:
+        write_highlights(args.highlights, pages, results if ok else [])
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

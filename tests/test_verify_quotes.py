@@ -308,3 +308,29 @@ def test_highlights_once_per_passage(tmp):
     quote = "The museum lets go of decisions"
     lines, _ = plan([(quote, "1"), ("museum lets go of decisions", "1"), (quote, "1")], pages)
     assert [h["text"] for h in lines] == [quote], lines
+
+
+def test_highlights_file(tmp):
+    out = os.path.join(tmp, "highlights.jsonl")
+    good = [{"quote": "culture for all! And then the culture police", "page": "120"}]
+    assert cli(tmp, SAMPLE, good, "--highlights", out)[0] == 0
+    with open(out, encoding="utf-8") as f:
+        assert [json.loads(line) for line in f] == [{
+            "page": 2, "text": "culture for all! And then the culture police",
+            "color": "#a28ae5", "tags": ["quotegist"],
+        }]
+    assert cli(tmp, SAMPLE, [{"quote": "culture for all", "page": "119"}], "--highlights", out)[0] == 1
+    with open(out, encoding="utf-8") as f:
+        assert f.read() == ""
+
+
+def test_highlights_need_attachment(tmp):
+    out = os.path.join(tmp, "highlights.jsonl")
+    cli(tmp, SAMPLE, [])
+    paths = [os.path.join(tmp, name) for name in ("text.json", "quotes.json")]
+    with contextlib.redirect_stderr(io.StringIO()):
+        try:
+            code = main([*paths, "--highlights", out])
+        except SystemExit as e:
+            code = e.code
+    assert code == 2 and not os.path.exists(out)
