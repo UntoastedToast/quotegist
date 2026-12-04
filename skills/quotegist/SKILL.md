@@ -226,11 +226,13 @@ The label `pagesChecked` gets one of these values (`references/templates.md` map
      notes without their own `excerpt` label. Such a refusal is intended. It replaces only the content: if a label
      value changed (for example `pagesChecked`), tell the user to adjust it in Trilium.
 
-End the chat answer with the excerpt, the Trilium url and, after a short excerpt, the offer of the detailed one.
+End the chat answer with the excerpt, the Trilium url, after a short excerpt the offer of the detailed one, and, if the
+quotes were checked against a PDF from Zotero, the offer of highlights (`references/templates.md`).
 
 ## 7. Back to Zotero
 
-Write a note, tags or highlights into Zotero only when the user asks for it explicitly. Then read
+Write a note, tags or highlights into Zotero only when the user asks for it explicitly, or says yes to the offer of
+highlights. Then read
 `references/zotero-write.md` and follow it. Do not rely on a memory note or another skill for this: in other agents and
 on other computers they do not exist.
 
