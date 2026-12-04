@@ -1,14 +1,16 @@
 # quotegist
 
+<!-- markdownlint-disable MD033 -- <ins> and <details> are meant for GitHub -->
+
 An agent skill that turns a text in [Zotero](https://www.zotero.org), or a PDF, into an excerpt you can cite from, and files it in [Trilium Notes](https://github.com/TriliumNext/Trilium).
 
 This is part of a short excerpt. The quotes are checked against the article, an open-access paper from media and
 surveillance studies.
 
-> ### Mann and Ferenbok (2013): New Media and the Power Politics of Sousveillance in a Surveillance-Dominated World
+> ## Mann and Ferenbok (2013): New Media and the Power Politics of Sousveillance in a Surveillance-Dominated World
 >
 > Mann, Steve, and Joseph Ferenbok. 2013. “New Media and the Power Politics of Sousveillance in a
-> Surveillance-Dominated World.” *Surveillance & Society* 11 (1/2): 18–34. https://doi.org/10.24908/ss.v11i1/2.4456.
+> Surveillance-Dominated World.” *Surveillance & Society* 11 (1/2): 18–34. <https://doi.org/10.24908/ss.v11i1/2.4456>.
 >
 > **Thesis.** Watching from below is becoming a political force: “We argue that the time for sousveillance as a social
 > tool for political action is reaching a critical mass” (Mann and Ferenbok 2013, 18) <ins>PDF</ins>
@@ -73,7 +75,7 @@ The only sources are your library and your files. The skill does not search the 
 ## Requirements
 
 | | |
-|---|---|
+| --- | --- |
 | Zotero | local API enabled (Settings → Advanced → allow other applications to communicate with Zotero); tested with Zotero 10 |
 | zotero-cli | `uv tool install 'zotero-mcp-server[pdf]'` |
 | Citation style | `chicago-author-date` installed in Zotero |

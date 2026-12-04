@@ -28,7 +28,7 @@ lines, Markdown joins them into one paragraph.
 Source stage, one of:
 
 | Source stage | When |
-|---|---|
+| --- | --- |
 | `PDF, printed pages checked` | `pagesChecked=yes` |
 | `PDF, some or all pages by PDF count` | `pagesChecked=pdf-pages` |
 | `Zotero full text, no page numbers` | full-text fallback |

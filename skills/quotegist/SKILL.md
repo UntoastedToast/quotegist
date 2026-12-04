@@ -69,7 +69,7 @@ If Zotero cannot be reached, say so. Go on only if the user gives a PDF file.
 ## 2. Get the PDF
 
 `zotero-cli --json path KEY` returns Markdown in `data.text`. Each attachment has a heading ``## `ATTKEY` (type)`` and
-a line ``- Local path: `…` ``. If the line ends in ` (missing on disk)`, Zotero knows the file but it is not on this
+a line ``- Local path: `…` ``. If the line ends in `(missing on disk)`, Zotero knows the file but it is not on this
 computer. With several PDFs, take the one for the requested text, and ask if that is unclear.
 
 If the file is missing:
@@ -241,7 +241,7 @@ on other computers they do not exist.
 Each of these happened in test runs without this skill:
 
 | What happened | Do instead |
-|---|---|
+| --- | --- |
 | Reference written by hand in a footnote style ("In: … (ed.)") | `bib_markdown` from `zotero_ref.py`, verbatim |
 | Citations as "(p. 120)" | `(Doe 2020, 120)` |
 | No `zotero://` links at all | select link in the header, `link` from `verify_quotes.py` after each quote |
