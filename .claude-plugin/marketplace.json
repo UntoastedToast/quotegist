@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "quotegist",
+  "description": "Citable summaries of scholarly texts from Zotero or PDF: verbatim quotes with checked printed page numbers, Chicago author-date references, filed in Trilium Notes.",
+  "owner": {
+    "name": "UntoastedToast"
+  },
+  "plugins": [
+    {
+      "name": "quotegist",
+      "source": "./",
+      "description": "Citable summaries of scholarly texts from Zotero or PDF: verbatim quotes with checked printed page numbers, Chicago author-date references, filed in Trilium Notes.",
+      "category": "productivity"
+    }
+  ]
+}

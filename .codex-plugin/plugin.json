@@ -1,0 +1,12 @@
+{
+  "name": "quotegist",
+  "description": "Citable summaries of scholarly texts from Zotero or PDF: verbatim quotes with checked printed page numbers, Chicago author-date references, filed in Trilium Notes.",
+  "license": "MIT",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Quotegist",
+    "shortDescription": "Citable summaries with checked quotes",
+    "category": "Productivity",
+    "capabilities": ["Read", "Write"]
+  }
+}
