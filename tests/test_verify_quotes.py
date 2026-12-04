@@ -269,11 +269,11 @@ def test_highlights_raw_wording_per_part_and_page(tmp):
     quote = "[t]he museum [sic] lets go of decisions […] all of the many visitors can finally take over"
     lines, left_out = plan([(quote, "40–41")], pages)
     assert [(h["page"], h["text"]) for h in lines] == [
-        (4, "The museum lets go of decisions"),
-        (4, "all of the many"),
-        (5, "visitors can finally take over"),
+        (4, "The museum lets go of decisions, says Doe"),
+        (4, "Then all of the many"),
+        (5, "visitors can finally take over the house"),
     ], lines
-    assert lines[0] == {"page": 4, "text": "The museum lets go of decisions",
+    assert lines[0] == {"page": 4, "text": "The museum lets go of decisions, says Doe",
                         "color": "#a28ae5", "tags": ["quotegist"]}
     assert left_out == []
 
@@ -281,7 +281,7 @@ def test_highlights_raw_wording_per_part_and_page(tmp):
 def test_highlights_raw_text_of_other_length(tmp):
     pages = data((1, "1", "Die Straße ist ﬁnal geschlos\xadsen, sagt sie.\n"))["pages"]
     lines, _ = plan([("Straße ist final geschlossen", "1")], pages)
-    assert [h["text"] for h in lines] == ["Straße ist ﬁnal geschlossen"], lines
+    assert [h["text"] for h in lines] == ["Straße ist final geschlossen, sagt sie"], lines
 
 
 def test_highlights_word_split_by_page_break(tmp):
@@ -290,16 +290,16 @@ def test_highlights_word_split_by_page_break(tmp):
 
 
 def test_highlights_leave_out_short_and_earlier_words(tmp):
-    pages = data((1, "1", "Art is free and open to all. We know that art is free and open.\n"))["pages"]
-    lines, left_out = plan([("We know that […] art is free and open", "1"), ("free", "1")], pages)
-    assert [h["text"] for h in lines] == ["We know that"], lines
-    assert left_out == ["PDF p. 1: art is free and open"], left_out
+    pages = data((1, "1", "Art is truly free. Nobody doubts that at all. Art is truly free.\n"))["pages"]
+    lines, left_out = plan([("doubts that at all […] Art is truly free", "1"), ("free", "1")], pages)
+    assert [h["text"] for h in lines] == ["Nobody doubts that at all"], lines
+    assert left_out == ["PDF p. 1, same words earlier on the page: Art is truly free"], left_out
 
 
 def test_highlights_quote_split_at_footnote_mark(tmp):
     pages = data((1, "1", "Sie fordern Teilhabe12 für alle Menschen.\n"))["pages"]
     lines, left_out = plan([("Sie fordern Teilhabe […] für alle Menschen", "1")], pages)
-    assert [h["text"] for h in lines] == ["Sie fordern Teilhabe", "für alle Menschen"], lines
+    assert [h["text"] for h in lines] == ["Sie fordern Teilhabe12 für alle Menschen"], lines
     assert left_out == []
 
 
@@ -307,7 +307,7 @@ def test_highlights_once_per_passage(tmp):
     pages = data((1, "1", "The museum lets go of decisions when it opens.\n"))["pages"]
     quote = "The museum lets go of decisions"
     lines, _ = plan([(quote, "1"), ("museum lets go of decisions", "1"), (quote, "1")], pages)
-    assert [h["text"] for h in lines] == [quote], lines
+    assert [h["text"] for h in lines] == [quote + " when it opens"], lines
 
 
 def test_highlights_file(tmp):
@@ -334,3 +334,46 @@ def test_highlights_need_attachment(tmp):
         except SystemExit as e:
             code = e.code
     assert code == 2 and not os.path.exists(out)
+
+
+def test_highlights_line_end_hyphen_between_digits(tmp):
+    pages = data((1, "1", "It lasted from 1914-\n1918 without end.\n"))["pages"]
+    lines, _ = plan([("lasted from 1914-1918 without end", "1")], pages)
+    assert [h["text"] for h in lines] == ["lasted from 1914-1918 without end"], lines
+
+
+def test_highlights_leave_out_text_that_lost_a_mark(tmp):
+    for text, quote in (
+        ("\u22125 degrees in the shade.\n", "\u22125 degrees in the shade"),
+        (".5 per cent of all voters.\n", ".5 per cent of all voters"),
+        ("We all met at the Cafe\u0301.\n", "We all met at the Caf\u00e9"),
+    ):
+        lines, left_out = plan([(quote, "1")], data((1, "1", text))["pages"])
+        assert lines == [] and len(left_out) == 1 and "text differs" in left_out[0], (lines, left_out)
+
+
+def test_highlights_merge_overlapping_quotes(tmp):
+    pages = data((1, "1", "The museum lets go of decisions when it opens.\n"))["pages"]
+    lines, _ = plan([("go of decisions when it opens", "1"), ("The museum lets go of decisions", "1")], pages)
+    assert [h["text"] for h in lines] == ["The museum lets go of decisions when it opens"], lines
+
+
+def test_highlights_whole_sentence(tmp):
+    text = ("One thing ends here.\u00ab11 Furthermore, e.g. the area of Smith et al. (2020), z. B. im 19. "
+            "Jahrhundert, plays a role in memory. Another follows.\n")
+    lines, _ = plan([("the area of Smith et al", "1")], data((1, "1", text))["pages"])
+    assert [h["text"] for h in lines] == [
+        "Furthermore, e.g. the area of Smith et al. (2020), z. B. im 19. Jahrhundert, plays a role in memory"
+    ], lines
+
+
+def test_highlights_do_not_widen_without_a_sentence_end(tmp):
+    pages = data((1, "1", "Running head " + "word " * 120 + "the quoted words stand here " + "more " * 120 + "end.\n"))["pages"]
+    lines, _ = plan([("the quoted words stand here", "1")], pages)
+    assert [h["text"] for h in lines] == ["the quoted words stand here"], lines
+
+
+def test_highlights_sentence_after_numbers(tmp):
+    text = "It was seen in 2018.\n3.5 | Ethics Finding out does not tell us how, even 24/7. This is a shift.\n"
+    lines, left_out = plan([("does not tell us how", "1")], data((1, "1", text))["pages"])
+    assert [h["text"] for h in lines] == ["3.5 | Ethics Finding out does not tell us how, even 24/7"], (lines, left_out)

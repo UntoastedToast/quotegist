@@ -62,7 +62,7 @@ detailed one to go through the text section by section.
 
 1. **Zotero** provides the metadata, the Chicago author-date reference (18th edition) and the PDF. If the PDF is not on
    your computer yet, you are asked to open it in Zotero, and the run continues. Nothing is written to Zotero unless you
-   ask, for example for highlights: the checked quotes are then marked in the PDF in purple, with the tag `quotegist`.
+   ask, for example for highlights: the sentences with the checked quotes are then marked in the PDF in purple, with the tag `quotegist`.
 2. **Every verbatim quote is checked** against the text of the PDF. Citations carry the printed page number. Only where
    a page shows none do they say `PDF p. n`.
 3. **Trilium Notes** receives the note under the parent you name. Without a name, the skill looks for a matching course or

@@ -9,20 +9,23 @@ call. For a group item, put `ZOTERO_LIBRARY_TYPE=group ZOTERO_LIBRARY_ID=ID` bef
    never for a PDF without Zotero.
    - Run the command of SKILL.md section 5 again with `--highlights WORK/highlights.jsonl` added. It must exit 0. If it
      does not, fix the quotes as that section says, and the excerpt and the Trilium note with them.
-   - The file has one highlight per part of a quote and per page, split at `[…]` and at page breaks. Each is in the
-     PDF's own wording, purple, tagged `quotegist`, and has no comment: zotero-cli recognises a highlight it already
-     wrote by its page and the start of its comment, or of its text without one. So a re-run or a later detailed excerpt
-     adds no duplicates. Do not add comments.
+   - The file has one highlight per sentence the quotes touch: each part of a quote, split at `[…]` and at page
+     breaks, is widened to its sentence, and overlapping ones become one. Each is in the PDF's own wording, purple,
+     tagged `quotegist`, and has no comment: zotero-cli recognises a highlight it already wrote by its page and the
+     start of its comment, or of its text without one. So running the same quotes again adds no duplicates. Different
+     quotes can still add an overlapping highlight, or be skipped if their text starts like an existing one. Do not
+     add comments.
    - Quotes under four words get no highlight.
-   - Each `not highlighted` line on stderr names a part whose words also stand earlier on its page. zotero-cli would
-     mark that earlier place, so the part is left out. Tell the user.
+   - Each `not highlighted` line on stderr names a place that is left out and why. Tell the user.
+   - If the file is empty, tell the user and stop here for highlights.
    - Check without a key:
      `zotero-cli --json annotations batch --attachment-key ATTKEY --file WORK/highlights.jsonl --dry-run --on-existing skip`.
      Result `index` n belongs to line n of the file.
    - A result fails if it is not `ok`, if its `page_found` differs from its `page`, or if the letters and digits of its
      `matched_text` differ from those of its line's `text` (ignoring case, spaces and punctuation). Results marked
      `skipped` are already in Zotero and pass. Rewrite `highlights.jsonl` once so that it keeps only the passing lines
-     (deleting one by one shifts the line numbers), and tell the user which quotes failed.
+     (deleting one by one shifts the line numbers), and tell the user which quotes failed. If every result is `skipped`,
+     there is nothing to write: open no dialog for highlights.
 3. Warn the user before you start: a Zotero dialog is about to appear, and they have 5 minutes to switch to Zotero and
    answer it. "Allow" covers exactly one write: one note, one tag change, or up to 50 new highlights. "Always Allow" is
    needed for more, and that grant stays in Zotero until they remove it there.

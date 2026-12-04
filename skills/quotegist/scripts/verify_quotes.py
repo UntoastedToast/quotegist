@@ -32,6 +32,16 @@ JOIN = "\0"
 MIN_WORDS = 4
 COLOR = "#a28ae5"
 TAG = "quotegist"
+# The mark that ends a sentence: not after a letter alone, a short number (19. Jahrhundert) or these.
+# shortcut: other abbreviations cut a highlight short, a heading without a full stop joins it; extend if it annoys.
+ABBREVIATIONS = ("al", "vgl", "bzw", "ca", "cf", "vs", "pp", "Nr", "Dr", "Prof", "Fig", "Abb")
+CLOSERS = r"[“”\"«»‘’)\]]*\d{0,3}"  # and a footnote number
+SENTENCE_END = re.compile(
+    r"(?<!\b[^\W\d])(?<!(?<!\S)\d)(?<!(?<!\S)\d\d)" + "".join(rf"(?<!\b{a})" for a in ABBREVIATIONS)
+    + rf"[.!?](?={CLOSERS}(?:\s+[A-ZÄÖÜ0-9(„“«»‚‘\"]|\s*\Z))"
+)
+# Farther away it is a running head or a table, not the same sentence.
+REACH = 400
 
 
 def squash(texts):
@@ -186,13 +196,30 @@ def check(pages: list[dict], quotes: list[dict], attachment: str | None, library
     return results
 
 
-def raw(text, lo, hi):
-    """The stretch of a page's text whose squashed form is squash([text])[0][lo:hi]."""
+def cut(text, lo, hi):
+    """(start, end) in a page's text of the stretch squashed to squash([text])[0][lo:hi]."""
     # The squashed length of a prefix never shrinks as the prefix grows, so bisect works.
     prefixes = range(len(text) + 1)
     start = bisect.bisect_right(prefixes, lo, key=lambda i: len(norm(text[:i]))) - 1
     end = bisect.bisect_left(prefixes, hi, key=lambda i: len(norm(text[:i])))
-    return text[start:end]
+    return start, end
+
+
+def sentence(text, lo, hi):
+    """The squashed place lo:hi of a page, widened to the ends of its sentences where they are near."""
+    start, end = cut(text, lo, hi)
+    marks = [m.start() for m in SENTENCE_END.finditer(text)]
+    before = max((m for m in marks if m < start), default=None)
+    after = min((m for m in marks if m >= end), default=None)
+    if before is not None:
+        first = re.compile(CLOSERS + r"\s*").match(text, before + 1).end()
+        word = re.compile(r"[^\W_]").search(text, first)
+        if start - first <= REACH:
+            # Up to and including the first letter: the mark between two numbers only shows then.
+            lo = min(lo, len(norm(text[: word.end()])) - len(norm(word[0])))
+    if after is not None and after - end <= REACH:
+        hi = max(hi, len(norm(text[:after])))
+    return lo, hi
 
 
 def places(pages, squashed, results):
@@ -209,7 +236,30 @@ def places(pages, squashed, results):
         for (a, b), k in itertools.product(found, range(first, last + 1)):
             lo, hi = max(a, starts[k]), min(b, ends[k])
             if lo < hi:
-                yield lo, hi, k
+                lo, hi = sentence(pages[k]["text"], lo - starts[k], hi - starts[k])
+                yield starts[k] + lo, starts[k] + hi, k
+
+
+def merged(spots):
+    """The places in order, those that overlap on a page made one."""
+    joined = []
+    for lo, hi, k in sorted(spots):
+        if joined and joined[-1][2] == k and lo < joined[-1][1]:
+            joined[-1][1] = max(joined[-1][1], hi)
+        else:
+            joined.append([lo, hi, k])
+    return joined
+
+
+def wording(text, lo, hi):
+    """The page's own words at lo:hi, as one line."""
+    start, end = cut(text, lo, hi)
+    # Line-end hyphens go between letters only: "1914-\n1918" keeps its dash.
+    words = re.sub(r"\xad\s*|(?<=[^\W\d_])[-‐]\s*\n\s*(?=[^\W\d_])", "", text[start:end])
+    words = re.sub(r"(?<=\d[-‐‑–])\s*\n\s*(?=\d)", "", words)
+    # zotero-cli reports ligatures spelled out, and Zotero's search should find the word.
+    words = re.sub("[ﬀ-ﬆ]", lambda m: unicodedata.normalize("NFKC", m[0]), words)
+    return " ".join(words.split())
 
 
 def highlights(pages: list[dict], results: list[dict]) -> tuple[list[dict], list[str]]:
@@ -217,18 +267,18 @@ def highlights(pages: list[dict], results: list[dict]) -> tuple[list[dict], list
     squashed = squash(p["text"] for p in pages)
     text, starts, _ = squashed
     ends = [*starts[1:], len(text)]
-    lines, left_out, covered = [], [], 0
-    for lo, hi, k in sorted(places(pages, squashed, results), key=lambda p: (p[0], -p[1])):
-        if hi <= covered:
-            continue
-        covered = hi
-        words = raw(pages[k]["text"], lo - starts[k], hi - starts[k])
-        words = " ".join(re.sub(r"\xad\s*|(?<=\w)[-‐]\s*\n\s*(?=\w)", "", words).split())
+    lines, left_out = [], []
+    for lo, hi, k in merged(places(pages, squashed, results)):
+        words = wording(pages[k]["text"], lo - starts[k], hi - starts[k])
         # zotero-cli takes the first match on the page.
         if text.find(text[lo:hi], starts[k], ends[k]) != lo:
-            left_out.append(f"PDF p. {pages[k]['index']}: {words}")
+            reason = "same words earlier on the page"
+        elif norm(words) != text[lo:hi]:
+            reason = "text differs from the PDF"  # a sign or an accent got lost
+        else:
+            lines.append({"page": pages[k]["index"], "text": words, "color": COLOR, "tags": [TAG]})
             continue
-        lines.append({"page": pages[k]["index"], "text": words, "color": COLOR, "tags": [TAG]})
+        left_out.append(f"PDF p. {pages[k]['index']}, {reason}: {words}")
     return lines, left_out
 
 
@@ -267,7 +317,7 @@ def write_highlights(path, pages, results):
     with open(path, "w", encoding="utf-8", errors="backslashreplace") as f:
         f.writelines(json.dumps(line, ensure_ascii=False) + "\n" for line in lines)
     for part in left_out:
-        print(f"not highlighted, same words earlier on the page: {part}", file=sys.stderr)
+        print(f"not highlighted: {part}", file=sys.stderr)
 
 
 def main(argv=None):

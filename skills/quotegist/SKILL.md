@@ -227,7 +227,7 @@ The label `pagesChecked` gets one of these values (`references/templates.md` map
      value changed (for example `pagesChecked`), tell the user to adjust it in Trilium.
 
 End the chat answer with the excerpt, the Trilium url, after a short excerpt the offer of the detailed one, and, if the
-quotes were checked against a PDF from Zotero, the offer of highlights (`references/templates.md`).
+quotes were checked against a PDF from Zotero and highlights were not already asked for, the offer of highlights (`references/templates.md`).
 
 ## 7. Back to Zotero
 
