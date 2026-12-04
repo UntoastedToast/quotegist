@@ -68,7 +68,7 @@ point has a quote}
 The offer of the detailed excerpt belongs in the chat answer after the excerpt, not in the note:
 `Shall I add the detailed excerpt?`
 
-In both modes, after quotes checked against a PDF from Zotero, also offer:
+In both modes, after quotes checked against a PDF from Zotero, unless highlights were already asked for, also offer:
 `Shall I highlight the checked quotes in the PDF in Zotero?`
 
 ## Detailed
