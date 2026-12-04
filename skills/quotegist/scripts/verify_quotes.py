@@ -1,6 +1,8 @@
 """Check quotes against the page text of fetch_text.py; build page citation and Zotero link."""
 
 import argparse
+import bisect
+import itertools
 import json
 import re
 import sys
@@ -26,6 +28,10 @@ MARKS = (
 )
 # Stands for a hyphen inside a word: no word boundary there, not even between letter and digit.
 JOIN = "\0"
+# Highlights: shorter quotes are single terms and only clutter; Zotero's purple and the tag mark this skill's.
+MIN_WORDS = 4
+COLOR = "#a28ae5"
+TAG = "quotegist"
 
 
 def squash(texts):
@@ -104,17 +110,18 @@ def seek(text, bounds, needle, lo, hi, backwards=False):
 
 
 def span(text, bounds, parts, lo, hi):
-    """(start, end) of the segments in order inside text[lo:hi], as short as that end allows."""
+    """[(start, end)] of each segment in order inside text[lo:hi], as tight as the last end allows."""
     end = lo
     for part in parts:
         at = seek(text, bounds, part, end, hi)
         if at < 0:
             return None
         end = at + len(part)
-    start = end
+    places = []
     for part in reversed(parts):
-        start = seek(text, bounds, part, lo, start, backwards=True)
-    return start, end
+        end = seek(text, bounds, part, lo, end, backwards=True)
+        places.append((end, end + len(part)))
+    return places[::-1]
 
 
 def occurrences(pages, squashed, quote):
@@ -138,7 +145,7 @@ def occurrences(pages, squashed, quote):
         if all(p and p.isdigit() for p in printed) and int(printed[1]) != int(printed[0]) + 1:
             continue
         hit = span(text, bounds, parts, starts[k], ends[k + 1])
-        if hit and hit[0] < ends[k] < hit[1]:
+        if hit and hit[0][0] < ends[k] < hit[-1][1]:
             yield [first, second]
 
 
@@ -177,6 +184,52 @@ def check(pages: list[dict], quotes: list[dict], attachment: str | None, library
             result["candidates"] = cites
         results.append(result)
     return results
+
+
+def raw(text, lo, hi):
+    """The stretch of a page's text whose squashed form is squash([text])[0][lo:hi]."""
+    # The squashed length of a prefix never shrinks as the prefix grows, so bisect works.
+    prefixes = range(len(text) + 1)
+    start = bisect.bisect_right(prefixes, lo, key=lambda i: len(norm(text[:i]))) - 1
+    end = bisect.bisect_left(prefixes, hi, key=lambda i: len(norm(text[:i])))
+    return text[start:end]
+
+
+def places(pages, squashed, results):
+    """(start, end, page row) in the squashed text of every part to highlight, one per page."""
+    text, starts, bounds = squashed
+    ends = [*starts[1:], len(text)]
+    rows = {p["index"]: k for k, p in enumerate(pages)}
+    for result in results:
+        hit, quote = result["pdf_index"], result["quote"]
+        if not hit or len(bare(quote).split()) < MIN_WORDS:
+            continue
+        first, last = rows[hit[0]], rows[hit[-1]]
+        found = span(text, bounds, segments(quote), starts[first], ends[last])
+        for (a, b), k in itertools.product(found, range(first, last + 1)):
+            lo, hi = max(a, starts[k]), min(b, ends[k])
+            if lo < hi:
+                yield lo, hi, k
+
+
+def highlights(pages: list[dict], results: list[dict]) -> tuple[list[dict], list[str]]:
+    """Lines for `zotero-cli annotations batch` in the PDF's own wording, and the parts left out."""
+    squashed = squash(p["text"] for p in pages)
+    text, starts, _ = squashed
+    ends = [*starts[1:], len(text)]
+    lines, left_out, covered = [], [], 0
+    for lo, hi, k in sorted(places(pages, squashed, results), key=lambda p: (p[0], -p[1])):
+        if hi <= covered:
+            continue
+        covered = hi
+        words = raw(pages[k]["text"], lo - starts[k], hi - starts[k])
+        words = " ".join(re.sub(r"\xad\s*|(?<=\w)[-‐]\s*\n\s*(?=\w)", "", words).split())
+        # zotero-cli takes the first match on the page.
+        if text.find(text[lo:hi], starts[k], ends[k]) != lo:
+            left_out.append(f"PDF p. {pages[k]['index']}: {words}")
+            continue
+        lines.append({"page": pages[k]["index"], "text": words, "color": COLOR, "tags": [TAG]})
+    return lines, left_out
 
 
 def load(text_json, quotes_json):

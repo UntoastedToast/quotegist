@@ -5,7 +5,7 @@ import io
 import json
 import os
 
-from verify_quotes import check, main
+from verify_quotes import check, highlights, main
 
 KEY = "ABCD1234"
 
@@ -252,3 +252,59 @@ def test_gaps_and_insertions_are_checked(tmp):
     assert not run("art [not] free", "1", page)["found"]
     assert not run("art was [not] free", "1", page)["found"]
     assert run("art [sic] free", "1", data((1, "1", "art free"))["pages"])["found"]
+
+
+def plan(quotes, pages):
+    """highlights() for quotes given as (quote, page) pairs that must all pass the check."""
+    results = check(pages, [{"quote": q, "page": p} for q, p in quotes], KEY, "users/0")
+    assert all(r["claimed_ok"] for r in results), results
+    return highlights(pages, results)
+
+
+def test_highlights_raw_wording_per_part_and_page(tmp):
+    pages = data(
+        (4, "40", "Header 40\nThe museum lets go of de-\ncisions, says Doe. Then all of the many\n"),
+        (5, "41", "visitors can finally take over the house.\n"),
+    )["pages"]
+    quote = "[t]he museum [sic] lets go of decisions […] all of the many visitors can finally take over"
+    lines, left_out = plan([(quote, "40–41")], pages)
+    assert [(h["page"], h["text"]) for h in lines] == [
+        (4, "The museum lets go of decisions"),
+        (4, "all of the many"),
+        (5, "visitors can finally take over"),
+    ], lines
+    assert lines[0] == {"page": 4, "text": "The museum lets go of decisions",
+                        "color": "#a28ae5", "tags": ["quotegist"]}
+    assert left_out == []
+
+
+def test_highlights_raw_text_of_other_length(tmp):
+    pages = data((1, "1", "Die Straße ist ﬁnal geschlos\xadsen, sagt sie.\n"))["pages"]
+    lines, _ = plan([("Straße ist final geschlossen", "1")], pages)
+    assert [h["text"] for h in lines] == ["Straße ist ﬁnal geschlossen"], lines
+
+
+def test_highlights_word_split_by_page_break(tmp):
+    lines, _ = plan([("The autonomy of art has no end", "120–121")], SAMPLE["pages"])
+    assert [(h["page"], h["text"]) for h in lines] == [(2, "The au"), (3, "tonomy of art has no end")], lines
+
+
+def test_highlights_leave_out_short_and_earlier_words(tmp):
+    pages = data((1, "1", "Art is free and open to all. We know that art is free and open.\n"))["pages"]
+    lines, left_out = plan([("We know that […] art is free and open", "1"), ("free", "1")], pages)
+    assert [h["text"] for h in lines] == ["We know that"], lines
+    assert left_out == ["PDF p. 1: art is free and open"], left_out
+
+
+def test_highlights_quote_split_at_footnote_mark(tmp):
+    pages = data((1, "1", "Sie fordern Teilhabe12 für alle Menschen.\n"))["pages"]
+    lines, left_out = plan([("Sie fordern Teilhabe […] für alle Menschen", "1")], pages)
+    assert [h["text"] for h in lines] == ["Sie fordern Teilhabe", "für alle Menschen"], lines
+    assert left_out == []
+
+
+def test_highlights_once_per_passage(tmp):
+    pages = data((1, "1", "The museum lets go of decisions when it opens.\n"))["pages"]
+    quote = "The museum lets go of decisions"
+    lines, _ = plan([(quote, "1"), ("museum lets go of decisions", "1"), (quote, "1")], pages)
+    assert [h["text"] for h in lines] == [quote], lines
